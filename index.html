@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘 날씨 어때?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky-top:#CDEBFF;
+    --sky-bottom:#F3FBFF;
+    --ink:#1B3B5F;
+    --sun:#FFB800;
+    --sun-dark:#E89A00;
+    --high:#FF7A57;
+    --high-dark:#E85C36;
+    --low:#4FA3FF;
+    --low-dark:#2E86E8;
+    --card:#FFFFFF;
+    --shadow: 0 8px 24px rgba(27,59,95,0.15);
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    font-family:'Gowun Dodum', sans-serif;
+    color:var(--ink);
+  }
+  body{
+    min-height:100vh;
+    background:linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 65%);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:20px;
+    overflow-x:hidden;
+  }
+  h1,.jua{font-family:'Jua', sans-serif; font-weight:400;}
+
+  /* 구름 배경 장식 */
+  .cloud{
+    position:absolute;
+    background:#fff;
+    border-radius:50px;
+    opacity:0.8;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.05));
+  }
+  .cloud::before, .cloud::after{
+    content:"";
+    position:absolute;
+    background:#fff;
+    border-radius:50%;
+  }
+  .cloud1{ width:120px; height:44px; top:6%; left:6%; }
+  .cloud1::before{ width:60px; height:60px; top:-30px; left:15px;}
+  .cloud1::after{ width:44px; height:44px; top:-20px; left:65px;}
+  .cloud2{ width:90px; height:34px; top:14%; right:8%; }
+  .cloud2::before{ width:44px; height:44px; top:-22px; left:10px;}
+  .cloud2::after{ width:34px; height:34px; top:-14px; left:50px;}
+  @media (max-width:600px){ .cloud1,.cloud2{ transform:scale(0.7); } }
+
+  /* 선생님 버튼 */
+  .teacher-toggle{
+    position:fixed; top:14px; right:14px;
+    width:44px; height:44px; border-radius:50%;
+    background:rgba(255,255,255,0.85);
+    border:2px solid #dfeaf4;
+    font-size:20px;
+    cursor:pointer;
+    box-shadow:var(--shadow);
+    z-index:50;
+  }
+  .teacher-toggle:focus-visible{ outline:3px solid var(--low); outline-offset:2px; }
+
+  /* 선생님 패널 */
+  .overlay{
+    position:fixed; inset:0; background:rgba(20,40,60,0.45);
+    display:none; align-items:center; justify-content:center;
+    z-index:100; padding:20px;
+  }
+  .overlay.show{ display:flex; }
+  .panel{
+    background:var(--card); border-radius:24px; padding:28px;
+    max-width:420px; width:100%;
+    box-shadow:0 20px 50px rgba(0,0,0,0.25);
+  }
+  .panel h2{ margin:0 0 4px; font-size:22px; }
+  .panel p.sub{ margin:0 0 20px; color:#5b7ba0; font-size:14px; }
+  .field{ margin-bottom:16px; }
+  .field label{ display:block; font-size:14px; margin-bottom:6px; color:#33567e; font-weight:bold;}
+  .field .row{ display:flex; gap:10px; }
+  .field input{
+    width:100%; padding:12px 14px; border-radius:12px;
+    border:2px solid #dbe8f4; font-size:16px; font-family:inherit;
+  }
+  .field input:focus-visible{ outline:3px solid var(--low); border-color:var(--low); }
+  .panel-buttons{ display:flex; gap:10px; margin-top:20px; }
+  .btn{
+    border:none; border-radius:14px; padding:14px 18px;
+    font-size:16px; font-family:'Jua', sans-serif; cursor:pointer;
+    transition:transform .12s ease;
+  }
+  .btn:active{ transform:scale(0.96); }
+  .btn:focus-visible{ outline:3px solid var(--ink); outline-offset:2px; }
+  .btn-primary{ background:var(--low); color:#fff; flex:1; }
+  .btn-secondary{ background:#eef4fa; color:var(--ink); flex:1; }
+  .status-line{ font-size:13px; color:#7c93ac; margin-top:14px; text-align:center; }
+
+  /* 메인 무대 */
+  .stage{
+    width:100%; max-width:480px;
+    display:flex; flex-direction:column; align-items:center;
+    margin-top:30px; position:relative; z-index:1;
+    flex:1;
+  }
+  .date-badge{
+    background:#fff; padding:8px 22px; border-radius:999px;
+    font-size:17px; box-shadow:var(--shadow); margin-bottom:18px;
+    color:#33567e;
+  }
+
+  /* 캐릭터 */
+  .character-wrap{
+    position:relative; width:220px; height:220px; margin-bottom:6px;
+    cursor:pointer;
+  }
+  .character-wrap:focus-visible{ outline:3px solid var(--low); outline-offset:6px; border-radius:50%; }
+  @keyframes bob{
+    0%,100%{ transform:translateY(0); }
+    50%{ transform:translateY(-8px); }
+  }
+  .sun-svg{
+    width:100%; height:100%;
+    animation: bob 3.2s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce){
+    .sun-svg{ animation:none; }
+  }
+
+  .main-button{
+    background:var(--sun);
+    color:#7a4a00;
+    font-family:'Jua', sans-serif;
+    font-size:26px;
+    padding:20px 40px;
+    border:none;
+    border-radius:26px;
+    box-shadow:0 10px 0 var(--sun-dark), var(--shadow);
+    cursor:pointer;
+    margin-top:10px;
+    transition:transform .1s ease, box-shadow .1s ease;
+  }
+  .main-button:active{
+    transform:translateY(6px);
+    box-shadow:0 4px 0 var(--sun-dark);
+  }
+  .main-button:focus-visible{ outline:3px solid var(--ink); outline-offset:4px; }
+
+  /* 수준 선택 */
+  .level-select{
+    display:none;
+    flex-direction:column; align-items:center;
+    gap:16px; margin-top:10px; width:100%;
+  }
+  .level-select.show{ display:flex; }
+  .level-prompt{
+    font-family:'Jua', sans-serif; font-size:24px; text-align:center;
+  }
+  .level-buttons{ display:flex; gap:16px; flex-wrap:wrap; justify-content:center; }
+  .level-btn{
+    width:120px; height:130px;
+    border:none; border-radius:22px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:8px;
+    font-family:'Jua', sans-serif;
+    cursor:pointer;
+    box-shadow:var(--shadow);
+    transition:transform .12s ease;
+  }
+  .level-btn:active{ transform:scale(0.94); }
+  .level-btn:focus-visible{ outline:4px solid var(--ink); outline-offset:3px; }
+  .level-btn .num{ font-size:44px; line-height:1; color:#fff; }
+  .level-btn .stars{ font-size:20px; letter-spacing:2px; }
+  .level-1{ background:linear-gradient(160deg,#FF9776,var(--high-dark)); }
+  .level-2{ background:linear-gradient(160deg,#FFC94A,var(--sun-dark)); }
+  .level-3{ background:linear-gradient(160deg,#7FCBFF,var(--low-dark)); }
+
+  /* 말풍선 결과 */
+  .message-wrap{
+    display:none;
+    flex-direction:column; align-items:center;
+    margin-top:8px; width:100%;
+  }
+  .message-wrap.show{ display:flex; }
+  .bubble{
+    background:#fff; border-radius:28px; padding:28px 26px;
+    box-shadow:var(--shadow);
+    max-width:420px; width:100%;
+    font-size:22px; line-height:1.7;
+    text-align:center;
+    position:relative;
+  }
+  .bubble .num-highlight{ font-family:'Jua', sans-serif; }
+  .bubble.high-color .num-highlight.high{ color:var(--high-dark); }
+  .bubble .num-highlight.high{ color:var(--high-dark); }
+  .bubble .num-highlight.low{ color:var(--low-dark); }
+  .icon-row{
+    display:flex; justify-content:center; gap:26px; margin-bottom:14px;
+  }
+  .icon-item{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .icon-item svg{ width:46px; height:46px; }
+  .icon-item .label{ font-size:14px; color:#7c93ac; }
+
+  .action-row{
+    display:flex; gap:12px; margin-top:18px;
+  }
+  .icon-btn{
+    width:60px; height:60px; border-radius:50%;
+    border:none; background:var(--low);
+    color:#fff; font-size:24px;
+    box-shadow:var(--shadow);
+    cursor:pointer;
+  }
+  .icon-btn:active{ transform:scale(0.94); }
+  .icon-btn:focus-visible{ outline:3px solid var(--ink); outline-offset:3px; }
+  .icon-btn.replay{ background:#8fa9c4; }
+
+  .footer-note{
+    margin-top:auto; padding-top:30px; font-size:12px; color:#8ea6c2; text-align:center;
+  }
+</style>
+</head>
+<body>
+
+<div class="cloud cloud1"></div>
+<div class="cloud cloud2"></div>
+
+<button class="teacher-toggle" id="teacherToggle" aria-label="선생님 설정 열기" title="선생님 설정">⚙️</button>
+
+<!-- 선생님 입력 패널 -->
+<div class="overlay" id="overlay">
+  <div class="panel">
+    <h2>👩‍🏫 오늘의 기온 설정</h2>
+    <p class="sub">기온은 자동으로 불러와져요. 값이 다르거나 인터넷이 안 될 때만 아래에서 직접 입력·수정해주세요.</p>
+
+    <div class="field">
+      <label for="highTemp">가장 높은 기온 (도)</label>
+      <input type="number" id="highTemp" placeholder="예: 28" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="highTime">가장 높은 기온 시간</label>
+      <input type="text" id="highTime" placeholder="예: 오후 2시">
+    </div>
+    <div class="field">
+      <label for="lowTemp">가장 낮은 기온 (도)</label>
+      <input type="number" id="lowTemp" placeholder="예: 18" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="lowTime">가장 낮은 기온 시간</label>
+      <input type="text" id="lowTime" placeholder="예: 새벽 5시">
+    </div>
+
+    <div class="panel-buttons">
+      <button class="btn btn-secondary" id="closePanel">닫기</button>
+      <button class="btn btn-primary" id="savePanel">수동으로 저장하기</button>
+    </div>
+    <button class="btn btn-secondary" id="refetchBtn" style="width:100%; margin-top:10px;">🔄 자동으로 다시 불러오기</button>
+    <div class="status-line" id="statusLine">아직 오늘 정보가 입력되지 않았어요.</div>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="date-badge" id="dateBadge"></div>
+  <div id="autoStatus" style="font-size:13px; color:#5b7ba0; margin-bottom:14px; text-align:center; max-width:320px;"></div>
+
+  <div class="character-wrap" id="characterBtn" tabindex="0" role="button" aria-label="오늘 날씨 어때 눌러보기">
+    <svg class="sun-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <g>
+        <circle cx="100" cy="100" r="58" fill="#FFC93C"/>
+        <g stroke="#FFC93C" stroke-width="10" stroke-linecap="round">
+          <line x1="100" y1="10" x2="100" y2="30"/>
+          <line x1="100" y1="170" x2="100" y2="190"/>
+          <line x1="10" y1="100" x2="30" y2="100"/>
+          <line x1="170" y1="100" x2="190" y2="100"/>
+          <line x1="37" y1="37" x2="52" y2="52"/>
+          <line x1="148" y1="148" x2="163" y2="163"/>
+          <line x1="37" y1="163" x2="52" y2="148"/>
+          <line x1="148" y1="52" x2="163" y2="37"/>
+        </g>
+        <circle cx="80" cy="95" r="7" fill="#7A4A00"/>
+        <circle cx="120" cy="95" r="7" fill="#7A4A00"/>
+        <path d="M78 120 Q100 140 122 120" stroke="#7A4A00" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <ellipse cx="70" cy="112" rx="8" ry="5" fill="#FF9776" opacity="0.7"/>
+        <ellipse cx="130" cy="112" rx="8" ry="5" fill="#FF9776" opacity="0.7"/>
+      </g>
+    </svg>
+  </div>
+
+  <button class="main-button" id="mainButton">오늘 날씨 어때? ☀️</button>
+
+  <div class="level-select" id="levelSelect">
+    <div class="level-prompt">너는 몇 번이야? 🙋</div>
+    <div class="level-buttons">
+      <button class="level-btn level-1" data-level="1" aria-label="1수준 선택">
+        <span class="num">1</span>
+        <span class="stars">⭐</span>
+      </button>
+      <button class="level-btn level-2" data-level="2" aria-label="2수준 선택">
+        <span class="num">2</span>
+        <span class="stars">⭐⭐</span>
+      </button>
+      <button class="level-btn level-3" data-level="3" aria-label="3수준 선택">
+        <span class="num">3</span>
+        <span class="stars">⭐⭐⭐</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="message-wrap" id="messageWrap">
+    <div class="bubble" id="bubble"></div>
+    <div class="action-row">
+      <button class="icon-btn" id="speakBtn" aria-label="소리로 듣기">🔊</button>
+      <button class="icon-btn replay" id="replayBtn" aria-label="다시 하기">↺</button>
+    </div>
+  </div>
+
+  <div class="footer-note">오늘의 기온은 기상 정보를 바탕으로 자동으로 불러와요 🌤️ (문제가 있으면 선생님이 ⚙️로 직접 입력할 수 있어요)</div>
+</div>
+
+<script>
+  // ===== 위치 설정 (학교 위치에 맞게 좌표를 바꿔주세요) =====
+  // 기본값: 경기도 화성시
+  let LOCATION = { name: "화성시", lat: 37.1996, lon: 126.8312 };
+
+  let teacherData = { highTemp:null, highTime:null, lowTemp:null, lowTime:null, isSet:false, auto:false };
+
+  const today = new Date();
+  const dateText = `${today.getMonth()+1}월 ${today.getDate()}일`;
+  document.getElementById('dateBadge').textContent = `오늘은 ${dateText}`;
+
+  const overlay = document.getElementById('overlay');
+  const teacherToggle = document.getElementById('teacherToggle');
+  const closePanel = document.getElementById('closePanel');
+  const savePanel = document.getElementById('savePanel');
+  const statusLine = document.getElementById('statusLine');
+  const autoStatus = document.getElementById('autoStatus');
+
+  teacherToggle.addEventListener('click', () => overlay.classList.add('show'));
+  closePanel.addEventListener('click', () => overlay.classList.remove('show'));
+  overlay.addEventListener('click', (e) => { if(e.target === overlay) overlay.classList.remove('show'); });
+
+  savePanel.addEventListener('click', () => {
+    const ht = document.getElementById('highTemp').value;
+    const htime = document.getElementById('highTime').value.trim();
+    const lt = document.getElementById('lowTemp').value;
+    const ltime = document.getElementById('lowTime').value.trim();
+
+    if(ht === '' || lt === '' || htime === '' || ltime === ''){
+      statusLine.textContent = '모든 칸을 입력해주세요!';
+      statusLine.style.color = '#e85c36';
+      return;
+    }
+
+    teacherData = { highTemp: ht, highTime: htime, lowTemp: lt, lowTime: ltime, isSet: true, auto:false };
+    statusLine.textContent = `수동 저장 완료! 최고 ${ht}도(${htime}) / 최저 ${lt}도(${ltime})`;
+    statusLine.style.color = '#2e86e8';
+    overlay.classList.remove('show');
+    resetToMain();
+  });
+
+  function hourLabel(hour){
+    const ampm = hour < 12 ? '오전' : '오후';
+    let h = hour % 12;
+    if(h === 0) h = 12;
+    return `${ampm} ${h}시`;
+  }
+
+  async function fetchWeather(){
+    autoStatus.textContent = `🔄 ${LOCATION.name}의 오늘 날씨를 불러오는 중이에요...`;
+    autoStatus.style.color = '#5b7ba0';
+    try{
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${LOCATION.lat}&longitude=${LOCATION.lon}&hourly=temperature_2m&timezone=Asia%2FSeoul&forecast_days=1`;
+      const res = await fetch(url);
+      if(!res.ok) throw new Error('네트워크 오류');
+      const data = await res.json();
+
+      const temps = data.hourly.temperature_2m;
+      const times = data.hourly.time; // ISO strings
+
+      let maxIdx = 0, minIdx = 0;
+      temps.forEach((t, i) => {
+        if(t > temps[maxIdx]) maxIdx = i;
+        if(t < temps[minIdx]) minIdx = i;
+      });
+
+      const highTemp = Math.round(temps[maxIdx]);
+      const lowTemp = Math.round(temps[minIdx]);
+      const highHour = new Date(times[maxIdx]).getHours();
+      const lowHour = new Date(times[minIdx]).getHours();
+
+      teacherData = {
+        highTemp: String(highTemp),
+        highTime: hourLabel(highHour),
+        lowTemp: String(lowTemp),
+        lowTime: hourLabel(lowHour),
+        isSet: true,
+        auto: true,
+      };
+
+      // 선생님 패널에도 자동으로 채워두기 (필요시 수동 수정 가능)
+      document.getElementById('highTemp').value = highTemp;
+      document.getElementById('highTime').value = hourLabel(highHour);
+      document.getElementById('lowTemp').value = lowTemp;
+      document.getElementById('lowTime').value = hourLabel(lowHour);
+
+      autoStatus.textContent = `✅ ${LOCATION.name} 오늘 날씨를 자동으로 불러왔어요! (최고 ${highTemp}도 / 최저 ${lowTemp}도)`;
+      autoStatus.style.color = '#2e86e8';
+      statusLine.textContent = `자동으로 불러온 값이에요. 필요하면 수정 후 저장하세요.`;
+      statusLine.style.color = '#5b7ba0';
+    } catch(err){
+      autoStatus.textContent = `⚠️ 자동으로 날씨를 불러오지 못했어요. 아래 ⚙️ 버튼으로 직접 입력해주세요.`;
+      autoStatus.style.color = '#e85c36';
+    }
+  }
+
+  document.getElementById('refetchBtn').addEventListener('click', fetchWeather);
+
+  // 페이지가 열리면 자동으로 오늘 날씨 불러오기
+  fetchWeather();
+
+  const characterBtn = document.getElementById('characterBtn');
+  const mainButton = document.getElementById('mainButton');
+  const levelSelect = document.getElementById('levelSelect');
+  const messageWrap = document.getElementById('messageWrap');
+  const bubble = document.getElementById('bubble');
+  const speakBtn = document.getElementById('speakBtn');
+  const replayBtn = document.getElementById('replayBtn');
+
+  function showLevelSelect(){
+    if(!teacherData.isSet){
+      showBubbleText('아직 오늘 날씨 정보가 없어요. 선생님을 불러주세요! 🙋‍♀️', false);
+      return;
+    }
+    mainButton.style.display = 'none';
+    levelSelect.classList.add('show');
+  }
+
+  characterBtn.addEventListener('click', showLevelSelect);
+  characterBtn.addEventListener('keydown', (e) => { if(e.key === 'Enter' || e.key === ' ') showLevelSelect(); });
+  mainButton.addEventListener('click', showLevelSelect);
+
+  document.querySelectorAll('.level-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const level = btn.dataset.level;
+      levelSelect.classList.remove('show');
+      showMessageForLevel(level);
+    });
+  });
+
+  function buildMessage(level){
+    const { highTemp, highTime, lowTemp, lowTime } = teacherData;
+    if(level === '1'){
+      return `오늘은 ${dateText}이야.<br><br>가장 기온이 높은 시간은 <span class="num-highlight high">${highTime}</span>이고, <span class="num-highlight high">${highTemp}도</span>야.<br><br>가장 기온이 낮은 시간은 <span class="num-highlight low">${lowTime}</span>이고, <span class="num-highlight low">${lowTemp}도</span>야.`;
+    } else if(level === '2'){
+      return `오늘은 ${dateText}이야.<br><br>가장 높은 기온은 <span class="num-highlight high">${highTemp}도</span>이고,<br>가장 낮은 기온은 <span class="num-highlight low">${lowTemp}도</span>야.`;
+    } else {
+      return `오늘은 ${dateText}이야.<br><br>오늘 기온은 <span class="num-highlight high">${highTemp}도</span>야.`;
+    }
+  }
+
+  function buildSpeech(level){
+    const { highTemp, highTime, lowTemp, lowTime } = teacherData;
+    if(level === '1'){
+      return `오늘은 ${dateText}이야. 가장 기온이 높은 시간은 ${highTime}이고, ${highTemp}도야. 가장 기온이 낮은 시간은 ${lowTime}이고, ${lowTemp}도야.`;
+    } else if(level === '2'){
+      return `오늘은 ${dateText}이야. 가장 높은 기온은 ${highTemp}도이고, 가장 낮은 기온은 ${lowTemp}도야.`;
+    } else {
+      return `오늘은 ${dateText}이야. 오늘 기온은 ${highTemp}도야.`;
+    }
+  }
+
+  let lastSpeech = '';
+
+  function showMessageForLevel(level){
+    const iconRow = `
+      <div class="icon-row">
+        <div class="icon-item">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2v14M9 12l3 3 3-3" stroke="#E85C36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="20" r="2" fill="#E85C36"/></svg>
+          <span class="label">가장 더워요</span>
+        </div>
+        <div class="icon-item">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 22V8M9 12l3-3 3 3" stroke="#2E86E8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="5" r="2" fill="#2E86E8"/></svg>
+          <span class="label">가장 추워요</span>
+        </div>
+      </div>`;
+    bubble.innerHTML = (level !== '3' ? iconRow : '') + buildMessage(level);
+    lastSpeech = buildSpeech(level);
+    messageWrap.classList.add('show');
+  }
+
+  function showBubbleText(text, withIcons){
+    bubble.innerHTML = text;
+    lastSpeech = text;
+    messageWrap.classList.add('show');
+  }
+
+  speakBtn.addEventListener('click', () => {
+    if(!lastSpeech) return;
+    if('speechSynthesis' in window){
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(lastSpeech);
+      utter.lang = 'ko-KR';
+      utter.rate = 0.9;
+      window.speechSynthesis.speak(utter);
+    }
+  });
+
+  replayBtn.addEventListener('click', resetToMain);
+
+  function resetToMain(){
+    messageWrap.classList.remove('show');
+    levelSelect.classList.remove('show');
+    mainButton.style.display = 'inline-block';
+  }
+</script>
+
+</body>
+</html>
